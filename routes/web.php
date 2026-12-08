@@ -1,15 +1,22 @@
+
 <?php
 
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\LaporanController;
+use App\Http\Controllers\RiwayatSetoranController;
+use App\Http\Controllers\JenisSampahController;
+use App\Http\Controllers\NasabahController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\SetoranController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return view('welcome');
 });
 
-Route::get('/dashboard', function () {
-    return view('dashboard');
-})->middleware(['auth', 'verified'])->name('dashboard');
+Route::get('/dashboard', [DashboardController::class, 'index'])
+    ->middleware(['auth', 'verified'])
+    ->name('dashboard');
 
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
@@ -17,4 +24,43 @@ Route::middleware('auth')->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 
-require __DIR__.'/auth.php';
+// Admin: jenis sampah dan nasabah
+Route::middleware(['auth', 'role:admin'])
+    ->prefix('admin')->name('admin.')->group(function () {
+        Route::resource('jenis-sampah', JenisSampahController::class)
+            ->parameters(['jenis-sampah' => 'jenisSampah'])
+            ->except('show');
+
+        Route::resource('nasabah', NasabahController::class)
+            ->parameters(['nasabah' => 'nasabah'])
+            ->except('show');
+    });
+
+// Petugas dan admin: setoran
+Route::middleware(['auth', 'role:admin,petugas'])
+    ->prefix('petugas')->name('petugas.')->group(function () {
+        Route::resource('setoran', SetoranController::class)
+            ->parameters(['setoran' => 'setoran'])
+            ->only(['index', 'create', 'store', 'show']);
+    });
+
+require __DIR__ . '/auth.php';
+
+use App\Http\Controllers\PenarikanController;
+
+// Laporan: admin dan petugas
+Route::middleware(['auth', 'role:admin,petugas'])
+    ->prefix('laporan')->name('laporan.')->group(function () {
+        Route::get('/setoran', [LaporanController::class, 'setoran'])->name('setoran');
+        Route::get('/penarikan', [LaporanController::class, 'penarikan'])->name('penarikan');
+    });
+
+// Nasabah: penarikan dan riwayat setoran
+Route::middleware(['auth', 'role:nasabah'])
+    ->prefix('nasabah')->name('nasabah.')->group(function () {
+        Route::resource('penarikan', PenarikanController::class)
+            ->only(['index', 'create', 'store']);
+
+        Route::get('/setoran', [RiwayatSetoranController::class, 'index'])
+            ->name('setoran.index');
+    });
