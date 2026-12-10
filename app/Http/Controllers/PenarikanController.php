@@ -1,79 +1,130 @@
-<?php
+# APLIKASI BANK SAMPAH BERBASIS WEB
 
-namespace App\Http\Controllers;
+## 1. Nama Aplikasi
+Aplikasi Bank Sampah Berbasis Web.
 
-use App\Models\Nasabah;
-use App\Models\Penarikan;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
+## 2. Deskripsi Aplikasi
+Aplikasi Bank Sampah merupakan sistem informasi berbasis web yang dikembangkan untuk membantu proses pengelolaan bank sampah secara terkomputerisasi. Aplikasi ini digunakan untuk mengelola data nasabah, jenis sampah, transaksi setoran, saldo nasabah, penarikan saldo, serta laporan transaksi.
 
-class PenarikanController extends Controller
-{
-    private const MINIMAL = 10000;
+Aplikasi memiliki tiga hak akses pengguna, yaitu Admin, Petugas, dan Nasabah.
 
-    public function index(Request $request)
-    {
-        $nasabah = $this->nasabahLogin($request);
-        $data = $nasabah->penarikan()->latest('tanggal')->latest('id')->paginate(10);
-        $tersedia = $this->saldoTersedia($nasabah);
+## 3. Fitur Aplikasi
 
-        return view('nasabah.penarikan.index', compact('nasabah', 'data', 'tersedia'));
-    }
+### Admin
+- Melihat dashboard admin.
+- Mengelola data nasabah.
+- Mengelola jenis sampah.
+- Mengelola transaksi setoran.
+- Mengelola penarikan saldo.
+- Melihat dan mencetak laporan transaksi.
 
-    public function create(Request $request)
-    {
-        $nasabah = $this->nasabahLogin($request);
+### Petugas
+- Melihat dashboard petugas.
+- Mengelola transaksi setoran.
+- Menyetujui atau menolak pengajuan penarikan saldo.
+- Melihat laporan transaksi.
 
-        return view('nasabah.penarikan.create', [
-            'tersedia' => $this->saldoTersedia($nasabah),
-            'minimal' => self::MINIMAL,
-        ]);
-    }
+### Nasabah
+- Melihat dashboard nasabah.
+- Melihat informasi saldo.
+- Melihat riwayat setoran.
+- Mengajukan penarikan saldo.
+- Melihat riwayat penarikan.
 
-    public function store(Request $request)
-    {
-        $nasabah = $this->nasabahLogin($request);
+## 4. Teknologi yang Digunakan
+- PHP 8.5
+- Laravel 13
+- MySQL
+- HTML
+- CSS
+- JavaScript
+- Tailwind CSS
 
-        $valid = $request->validate([
-            'jumlah' => ['required', 'numeric', 'min:' . self::MINIMAL],
-        ], [
-            'jumlah.min' => 'Penarikan minimal Rp ' . number_format(self::MINIMAL, 0, ',', '.') . '.',
-        ]);
+## 5. Persyaratan Instalasi
+- PHP 8.3 atau lebih baru.
+- Composer.
+- Node.js dan NPM.
+- MySQL atau MariaDB.
+- Git.
 
-        DB::transaction(function () use ($nasabah, $valid) {
-            $terkunci = Nasabah::lockForUpdate()->findOrFail($nasabah->id);
+## 6. Cara Instalasi
 
-            if ($valid['jumlah'] > $this->saldoTersedia($terkunci)) {
-                throw ValidationException::withMessages([
-                    'jumlah' => 'Jumlah melebihi saldo yang tersedia.',
-                ]);
-            }
+1. Clone repositori GitHub atau ekstrak source code aplikasi.
+2. Masuk ke direktori proyek.
+3. Instal dependency Laravel:
 
-            Penarikan::create([
-                'nasabah_id' => $terkunci->id,
-                'jumlah' => $valid['jumlah'],
-                'status' => 'menunggu',
-                'tanggal' => now()->toDateString(),
-            ]);
-        });
+```bash
+composer install
+```
 
-        return redirect()->route('nasabah.penarikan.index')
-            ->with('success', 'Pengajuan penarikan berhasil dikirim dan menunggu persetujuan petugas.');
-    }
+4. Instal dependency frontend:
 
-    private function nasabahLogin(Request $request): Nasabah
-    {
-        $nasabah = $request->user()->nasabah;
-        abort_if(! $nasabah, 403, 'Data nasabah tidak ditemukan.');
+```bash
+npm install
+```
 
-        return $nasabah;
-    }
+5. Salin file `.env.example` menjadi `.env`:
 
-    private function saldoTersedia(Nasabah $nasabah): float
-    {
-        $tertahan = $nasabah->penarikan()->where('status', 'menunggu')->sum('jumlah');
+```bash
+cp .env.example .env
+```
 
-        return (float) $nasabah->saldo - (float) $tertahan;
-    }
-}
+Pada Windows, file tersebut juga dapat disalin secara manual.
+
+6. Sesuaikan konfigurasi database pada file `.env`:
+
+```env
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=db_bank_sampah
+DB_USERNAME=root
+DB_PASSWORD=
+```
+
+7. Buat database dengan nama `db_bank_sampah` melalui MySQL atau phpMyAdmin.
+8. Impor file database SQL yang tersedia pada folder `database/`.
+9. Buat application key:
+
+```bash
+php artisan key:generate
+```
+
+10. Jalankan aplikasi:
+
+```bash
+php artisan serve
+```
+
+11. Jika asset frontend diperlukan, jalankan pada terminal terpisah:
+
+```bash
+npm run dev
+```
+
+12. Buka aplikasi melalui browser:
+
+`http://127.0.0.1:8000`
+
+## 7. Akun Login Demo
+
+Berikut akun demo yang telah disediakan dan diuji untuk masing-masing role:
+
+| Role | Email | Password |
+|---|---|---|
+| Admin | admin@gmail.com | AdminBankSampah123! |
+| Petugas | petugas@banksampah.test | PetugasBankSampah123! |
+| Nasabah | nasabah@banksampah.test | NasabahBankSampah123! |
+
+Akun tersebut digunakan untuk keperluan pengujian aplikasi.
+
+## 8. Database
+Nama database: `db_bank_sampah`.
+
+File database tersedia pada folder `database/sql/` dengan nama `db_bank_sampah.sql`.
+
+## 9. Catatan
+- Jangan membagikan file `.env` asli karena dapat berisi informasi konfigurasi dan kredensial pribadi.
+- Gunakan file `.env.example` sebagai contoh konfigurasi.
+- Akun demo disediakan untuk keperluan pengujian aplikasi.
+

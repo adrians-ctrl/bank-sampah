@@ -34,4 +34,9 @@ class Penarikan extends Model
     {
         return $this->belongsTo(User::class, 'diproses_oleh');
     }
+
+    public function pemroses(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'diproses_oleh');
+    }
 }
