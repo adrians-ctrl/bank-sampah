@@ -3,27 +3,19 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class DetailSetoran extends Model
 {
     protected $table = 'detail_setoran';
+    protected $fillable = ['setoran_id', 'jenis_sampah_id', 'berat_kg', 'harga_satuan', 'subtotal'];
 
-    protected $fillable = [
-        'setoran_id',
-        'jenis_sampah_id',
-        'berat_kg',
-        'harga_satuan',
-        'subtotal',
-    ];
-
-    public function setoran(): BelongsTo
+    public function setoran()
     {
-        return $this->belongsTo(Setoran::class, 'setoran_id');
+        return $this->belongsTo(Setoran::class);
     }
 
-    public function jenisSampah(): BelongsTo
+    public function jenisSampah()
     {
-        return $this->belongsTo(JenisSampah::class, 'jenis_sampah_id');
+        return $this->belongsTo(JenisSampah::class);
     }
 }

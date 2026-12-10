@@ -1,0 +1,1307 @@
+﻿
+=== C:\projek\bank-sampah\database\migrations\0001_01_01_000000_create_users_table.php
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Run the migrations.
+     */
+    public function up(): void
+    {
+        Schema::create('users', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->string('email')->unique();
+            $table->timestamp('email_verified_at')->nullable();
+            $table->string('password');
+            $table->rememberToken();
+            $table->timestamps();
+        });
+
+        Schema::create('password_reset_tokens', function (Blueprint $table) {
+            $table->string('email')->primary();
+            $table->string('token');
+            $table->timestamp('created_at')->nullable();
+        });
+
+        Schema::create('sessions', function (Blueprint $table) {
+            $table->string('id')->primary();
+            $table->foreignId('user_id')->nullable()->index();
+            $table->string('ip_address', 45)->nullable();
+            $table->text('user_agent')->nullable();
+            $table->longText('payload');
+            $table->integer('last_activity')->index();
+        });
+    }
+
+    /**
+     * Reverse the migrations.
+     */
+    public function down(): void
+    {
+        Schema::dropIfExists('users');
+        Schema::dropIfExists('password_reset_tokens');
+        Schema::dropIfExists('sessions');
+    }
+};
+
+=== C:\projek\bank-sampah\database\migrations\0001_01_01_000001_create_cache_table.php
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Run the migrations.
+     */
+    public function up(): void
+    {
+        Schema::create('cache', function (Blueprint $table) {
+            $table->string('key')->primary();
+            $table->mediumText('value');
+            $table->bigInteger('expiration')->index();
+        });
+
+        Schema::create('cache_locks', function (Blueprint $table) {
+            $table->string('key')->primary();
+            $table->string('owner');
+            $table->bigInteger('expiration')->index();
+        });
+    }
+
+    /**
+     * Reverse the migrations.
+     */
+    public function down(): void
+    {
+        Schema::dropIfExists('cache');
+        Schema::dropIfExists('cache_locks');
+    }
+};
+
+=== C:\projek\bank-sampah\database\migrations\0001_01_01_000002_create_jobs_table.php
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Run the migrations.
+     */
+    public function up(): void
+    {
+        Schema::create('jobs', function (Blueprint $table) {
+            $table->id();
+            $table->string('queue')->index();
+            $table->longText('payload');
+            $table->unsignedSmallInteger('attempts');
+            $table->unsignedInteger('reserved_at')->nullable();
+            $table->unsignedInteger('available_at');
+            $table->unsignedInteger('created_at');
+        });
+
+        Schema::create('job_batches', function (Blueprint $table) {
+            $table->string('id')->primary();
+            $table->string('name');
+            $table->integer('total_jobs');
+            $table->integer('pending_jobs');
+            $table->integer('failed_jobs');
+            $table->longText('failed_job_ids');
+            $table->mediumText('options')->nullable();
+            $table->integer('cancelled_at')->nullable();
+            $table->integer('created_at');
+            $table->integer('finished_at')->nullable();
+        });
+
+        Schema::create('failed_jobs', function (Blueprint $table) {
+            $table->id();
+            $table->string('uuid')->unique();
+            $table->string('connection');
+            $table->string('queue');
+            $table->longText('payload');
+            $table->longText('exception');
+            $table->timestamp('failed_at')->useCurrent();
+
+            $table->index(['connection', 'queue', 'failed_at']);
+        });
+    }
+
+    /**
+     * Reverse the migrations.
+     */
+    public function down(): void
+    {
+        Schema::dropIfExists('jobs');
+        Schema::dropIfExists('job_batches');
+        Schema::dropIfExists('failed_jobs');
+    }
+};
+
+=== C:\projek\bank-sampah\database\seeders\DatabaseSeeder.php
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\User;
+use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+use Illuminate\Database\Seeder;
+
+class DatabaseSeeder extends Seeder
+{
+    use WithoutModelEvents;
+
+    /**
+     * Seed the application's database.
+     */
+    public function run(): void
+    {
+        // User::factory(10)->create();
+
+        User::factory()->create([
+            'name' => 'Test User',
+            'email' => 'test@example.com',
+        ]);
+    }
+}
+
+=== C:\projek\bank-sampah\routes\web.php
+
+<?php
+
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\LaporanController;
+use App\Http\Controllers\RiwayatSetoranController;
+use App\Http\Controllers\JenisSampahController;
+use App\Http\Controllers\NasabahController;
+use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\SetoranController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/', function () {
+    return view('welcome');
+});
+
+Route::get('/dashboard', [DashboardController::class, 'index'])
+    ->middleware(['auth', 'verified'])
+    ->name('dashboard');
+
+Route::middleware('auth')->group(function () {
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+});
+
+// Admin: jenis sampah dan nasabah
+Route::middleware(['auth', 'role:admin'])
+    ->prefix('admin')->name('admin.')->group(function () {
+        Route::resource('jenis-sampah', JenisSampahController::class)
+            ->parameters(['jenis-sampah' => 'jenisSampah'])
+            ->except('show');
+
+        Route::resource('nasabah', NasabahController::class)
+            ->parameters(['nasabah' => 'nasabah'])
+            ->except('show');
+    });
+
+// Petugas dan admin: setoran
+Route::middleware(['auth', 'role:admin,petugas'])
+    ->prefix('petugas')->name('petugas.')->group(function () {
+        Route::resource('setoran', SetoranController::class)
+            ->parameters(['setoran' => 'setoran'])
+            ->only(['index', 'create', 'store', 'show']);
+    });
+
+require __DIR__ . '/auth.php';
+
+use App\Http\Controllers\PenarikanController;
+
+// Laporan: admin dan petugas
+Route::middleware(['auth', 'role:admin,petugas'])
+    ->prefix('laporan')->name('laporan.')->group(function () {
+        Route::get('/setoran', [LaporanController::class, 'setoran'])->name('setoran');
+        Route::get('/penarikan', [LaporanController::class, 'penarikan'])->name('penarikan');
+    });
+
+// Nasabah: penarikan dan riwayat setoran
+Route::middleware(['auth', 'role:nasabah'])
+    ->prefix('nasabah')->name('nasabah.')->group(function () {
+        Route::resource('penarikan', PenarikanController::class)
+            ->only(['index', 'create', 'store']);
+
+        Route::get('/setoran', [RiwayatSetoranController::class, 'index'])
+            ->name('setoran.index');
+    });
+
+=== C:\projek\bank-sampah\app\Models\DetailSetoran.php
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class DetailSetoran extends Model
+{
+    protected $table = 'detail_setoran';
+
+    protected $fillable = [
+        'setoran_id',
+        'jenis_sampah_id',
+        'berat_kg',
+        'harga_satuan',
+        'subtotal',
+    ];
+
+    public function setoran(): BelongsTo
+    {
+        return $this->belongsTo(Setoran::class, 'setoran_id');
+    }
+
+    public function jenisSampah(): BelongsTo
+    {
+        return $this->belongsTo(JenisSampah::class, 'jenis_sampah_id');
+    }
+}
+
+=== C:\projek\bank-sampah\app\Models\JenisSampah.php
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class JenisSampah extends Model
+{
+    protected $table = 'jenis_sampah';
+
+    protected $fillable = [
+        'nama',
+        'harga_per_kg',
+    ];
+
+    public function detailSetoran(): HasMany
+    {
+        return $this->hasMany(DetailSetoran::class);
+    }
+}
+
+=== C:\projek\bank-sampah\app\Models\Nasabah.php
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Nasabah extends Model
+{
+    protected $table = 'nasabah';
+
+    protected $fillable = [
+        'user_id',
+        'nomor_nasabah',
+        'alamat',
+        'no_hp',
+        'saldo',
+    ];
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function setoran(): HasMany
+    {
+        return $this->hasMany(Setoran::class, 'nasabah_id');
+    }
+
+    public function penarikan(): HasMany
+    {
+        return $this->hasMany(Penarikan::class, 'nasabah_id');
+    }
+}
+
+=== C:\projek\bank-sampah\app\Models\Penarikan.php
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class Penarikan extends Model
+{
+    protected $table = 'penarikan';
+
+    protected $fillable = [
+        'nasabah_id',
+        'jumlah',
+        'status',
+        'tanggal',
+        'diproses_oleh',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'tanggal' => 'date',
+            'jumlah' => 'decimal:2',
+        ];
+    }
+
+    public function nasabah(): BelongsTo
+    {
+        return $this->belongsTo(Nasabah::class, 'nasabah_id');
+    }
+
+    public function petugas(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'diproses_oleh');
+    }
+}
+
+=== C:\projek\bank-sampah\app\Models\Setoran.php
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Setoran extends Model
+{
+    protected $table = 'setoran';
+
+    protected $fillable = [
+        'nasabah_id',
+        'petugas_id',
+        'tanggal',
+        'total_nilai',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'tanggal' => 'date',
+            'total_nilai' => 'decimal:2',
+        ];
+    }
+
+    public function nasabah(): BelongsTo
+    {
+        return $this->belongsTo(Nasabah::class, 'nasabah_id');
+    }
+
+    public function petugas(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'petugas_id');
+    }
+
+    public function detailSetoran(): HasMany
+    {
+        return $this->hasMany(DetailSetoran::class, 'setoran_id');
+    }
+}
+
+=== C:\projek\bank-sampah\app\Models\User.php
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+
+class User extends Authenticatable
+{
+    use HasFactory, Notifiable;
+
+    protected $fillable = [
+        'name',
+        'email',
+        'password',
+        'role',
+    ];
+
+    protected $hidden = [
+        'password',
+        'remember_token',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'email_verified_at' => 'datetime',
+            'password' => 'hashed',
+        ];
+    }
+
+    public function nasabah()
+    {
+        return $this->hasOne(Nasabah::class);
+    }
+}
+
+=== C:\projek\bank-sampah\app\Http\Controllers\Auth\AuthenticatedSessionController.php
+<?php
+
+namespace App\Http\Controllers\Auth;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Auth\LoginRequest;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
+
+class AuthenticatedSessionController extends Controller
+{
+    /**
+     * Display the login view.
+     */
+    public function create(): View
+    {
+        return view('auth.login');
+    }
+
+    /**
+     * Handle an incoming authentication request.
+     */
+    public function store(LoginRequest $request): RedirectResponse
+    {
+        $request->authenticate();
+
+        $request->session()->regenerate();
+
+        return redirect()->intended(route('dashboard', absolute: false));
+    }
+
+    /**
+     * Destroy an authenticated session.
+     */
+    public function destroy(Request $request): RedirectResponse
+    {
+        Auth::guard('web')->logout();
+
+        $request->session()->invalidate();
+
+        $request->session()->regenerateToken();
+
+        return redirect('/');
+    }
+}
+
+=== C:\projek\bank-sampah\app\Http\Controllers\Auth\ConfirmablePasswordController.php
+<?php
+
+namespace App\Http\Controllers\Auth;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+
+class ConfirmablePasswordController extends Controller
+{
+    /**
+     * Show the confirm password view.
+     */
+    public function show(): View
+    {
+        return view('auth.confirm-password');
+    }
+
+    /**
+     * Confirm the user's password.
+     */
+    public function store(Request $request): RedirectResponse
+    {
+        if (! Auth::guard('web')->validate([
+            'email' => $request->user()->email,
+            'password' => $request->password,
+        ])) {
+            throw ValidationException::withMessages([
+                'password' => __('auth.password'),
+            ]);
+        }
+
+        $request->session()->put('auth.password_confirmed_at', time());
+
+        return redirect()->intended(route('dashboard', absolute: false));
+    }
+}
+
+=== C:\projek\bank-sampah\app\Http\Controllers\Auth\EmailVerificationNotificationController.php
+<?php
+
+namespace App\Http\Controllers\Auth;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+
+class EmailVerificationNotificationController extends Controller
+{
+    /**
+     * Send a new email verification notification.
+     */
+    public function store(Request $request): RedirectResponse
+    {
+        if ($request->user()->hasVerifiedEmail()) {
+            return redirect()->intended(route('dashboard', absolute: false));
+        }
+
+        $request->user()->sendEmailVerificationNotification();
+
+        return back()->with('status', 'verification-link-sent');
+    }
+}
+
+=== C:\projek\bank-sampah\app\Http\Controllers\Auth\EmailVerificationPromptController.php
+<?php
+
+namespace App\Http\Controllers\Auth;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+class EmailVerificationPromptController extends Controller
+{
+    /**
+     * Display the email verification prompt.
+     */
+    public function __invoke(Request $request): RedirectResponse|View
+    {
+        return $request->user()->hasVerifiedEmail()
+                    ? redirect()->intended(route('dashboard', absolute: false))
+                    : view('auth.verify-email');
+    }
+}
+
+=== C:\projek\bank-sampah\app\Http\Controllers\Auth\NewPasswordController.php
+<?php
+
+namespace App\Http\Controllers\Auth;
+
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use Illuminate\Auth\Events\PasswordReset;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rules;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+
+class NewPasswordController extends Controller
+{
+    /**
+     * Display the password reset view.
+     */
+    public function create(Request $request): View
+    {
+        return view('auth.reset-password', ['request' => $request]);
+    }
+
+    /**
+     * Handle an incoming new password request.
+     *
+     * @throws ValidationException
+     */
+    public function store(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'token' => ['required'],
+            'email' => ['required', 'email'],
+            'password' => ['required', 'confirmed', Rules\Password::defaults()],
+        ]);
+
+        // Here we will attempt to reset the user's password. If it is successful we
+        // will update the password on an actual user model and persist it to the
+        // database. Otherwise we will parse the error and return the response.
+        $status = Password::reset(
+            $request->only('email', 'password', 'password_confirmation', 'token'),
+            function (User $user) use ($request) {
+                $user->forceFill([
+                    'password' => Hash::make($request->password),
+                    'remember_token' => Str::random(60),
+                ])->save();
+
+                event(new PasswordReset($user));
+            }
+        );
+
+        // If the password was successfully reset, we will redirect the user back to
+        // the application's home authenticated view. If there is an error we can
+        // redirect them back to where they came from with their error message.
+        return $status == Password::PASSWORD_RESET
+                    ? redirect()->route('login')->with('status', __($status))
+                    : back()->withInput($request->only('email'))
+                        ->withErrors(['email' => __($status)]);
+    }
+}
+
+=== C:\projek\bank-sampah\app\Http\Controllers\Auth\PasswordController.php
+<?php
+
+namespace App\Http\Controllers\Auth;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules\Password;
+
+class PasswordController extends Controller
+{
+    /**
+     * Update the user's password.
+     */
+    public function update(Request $request): RedirectResponse
+    {
+        $validated = $request->validateWithBag('updatePassword', [
+            'current_password' => ['required', 'current_password'],
+            'password' => ['required', Password::defaults(), 'confirmed'],
+        ]);
+
+        $request->user()->update([
+            'password' => Hash::make($validated['password']),
+        ]);
+
+        return back()->with('status', 'password-updated');
+    }
+}
+
+=== C:\projek\bank-sampah\app\Http\Controllers\Auth\PasswordResetLinkController.php
+<?php
+
+namespace App\Http\Controllers\Auth;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+
+class PasswordResetLinkController extends Controller
+{
+    /**
+     * Display the password reset link request view.
+     */
+    public function create(): View
+    {
+        return view('auth.forgot-password');
+    }
+
+    /**
+     * Handle an incoming password reset link request.
+     *
+     * @throws ValidationException
+     */
+    public function store(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'email' => ['required', 'email'],
+        ]);
+
+        // We will send the password reset link to this user. Once we have attempted
+        // to send the link, we will examine the response then see the message we
+        // need to show to the user. Finally, we'll send out a proper response.
+        $status = Password::sendResetLink(
+            $request->only('email')
+        );
+
+        return $status == Password::RESET_LINK_SENT
+                    ? back()->with('status', __($status))
+                    : back()->withInput($request->only('email'))
+                        ->withErrors(['email' => __($status)]);
+    }
+}
+
+=== C:\projek\bank-sampah\app\Http\Controllers\Auth\RegisteredUserController.php
+<?php
+
+namespace App\Http\Controllers\Auth;
+
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use Illuminate\Auth\Events\Registered;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+
+class RegisteredUserController extends Controller
+{
+    /**
+     * Display the registration view.
+     */
+    public function create(): View
+    {
+        return view('auth.register');
+    }
+
+    /**
+     * Handle an incoming registration request.
+     *
+     * @throws ValidationException
+     */
+    public function store(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],
+            'password' => ['required', 'confirmed', Rules\Password::defaults()],
+        ]);
+
+        $user = User::create([
+            'name' => $request->name,
+            'email' => $request->email,
+            'password' => Hash::make($request->password),
+        ]);
+
+        event(new Registered($user));
+
+        Auth::login($user);
+
+        return redirect(route('dashboard', absolute: false));
+    }
+}
+
+=== C:\projek\bank-sampah\app\Http\Controllers\Auth\VerifyEmailController.php
+<?php
+
+namespace App\Http\Controllers\Auth;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Auth\Events\Verified;
+use Illuminate\Foundation\Auth\EmailVerificationRequest;
+use Illuminate\Http\RedirectResponse;
+
+class VerifyEmailController extends Controller
+{
+    /**
+     * Mark the authenticated user's email address as verified.
+     */
+    public function __invoke(EmailVerificationRequest $request): RedirectResponse
+    {
+        if ($request->user()->hasVerifiedEmail()) {
+            return redirect()->intended(route('dashboard', absolute: false).'?verified=1');
+        }
+
+        if ($request->user()->markEmailAsVerified()) {
+            event(new Verified($request->user()));
+        }
+
+        return redirect()->intended(route('dashboard', absolute: false).'?verified=1');
+    }
+}
+
+=== C:\projek\bank-sampah\app\Http\Controllers\Controller.php
+<?php
+
+namespace App\Http\Controllers;
+
+abstract class Controller
+{
+    //
+}
+
+=== C:\projek\bank-sampah\app\Http\Controllers\DashboardController.php
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\DetailSetoran;
+use App\Models\Nasabah;
+use App\Models\Penarikan;
+use App\Models\Setoran;
+use Illuminate\Http\Request;
+
+class DashboardController extends Controller
+{
+    public function index(Request $request)
+    {
+        $user = $request->user();
+
+        if ($user->role === 'nasabah') {
+            $nasabah = Nasabah::where('user_id', $user->id)->first();
+
+            return $this->untukNasabah($nasabah);
+        }
+
+        $awalBulan = now()->startOfMonth()->toDateString();
+
+        $berat = DetailSetoran::whereHas('setoran', function ($query) use ($awalBulan) {
+            $query->whereDate('tanggal', '>=', $awalBulan);
+        })->sum('berat_kg');
+
+        return view('dashboard', [
+            'belumAdaData' => false,
+            'untukNasabah' => false,
+
+            'kartu' => [
+                ['Jumlah nasabah', Nasabah::count()],
+                ['Total saldo nasabah', $this->rp(Nasabah::sum('saldo'))],
+                ['Setoran bulan ini', $this->rp(Setoran::whereDate('tanggal', '>=', $awalBulan)->sum('total_nilai'))],
+                ['Sampah masuk bulan ini', $this->kg($berat)],
+                ['Penarikan menunggu', Penarikan::where('status', 'menunggu')->count()],
+            ],
+
+            'terbaru' => Setoran::with('nasabah.user')
+                ->latest('tanggal')
+                ->latest('id')
+                ->limit(5)
+                ->get(),
+        ]);
+    }
+
+    private function untukNasabah(?Nasabah $nasabah)
+    {
+        if (!$nasabah) {
+            return view('dashboard', [
+                'belumAdaData' => true,
+                'untukNasabah' => true,
+                'kartu' => [],
+                'terbaru' => collect(),
+            ]);
+        }
+
+        $berat = DetailSetoran::whereHas('setoran', function ($query) use ($nasabah) {
+            $query->where('nasabah_id', $nasabah->id);
+        })->sum('berat_kg');
+
+        return view('dashboard', [
+            'belumAdaData' => false,
+            'untukNasabah' => true,
+
+            'kartu' => [
+                ['Saldo', $this->rp($nasabah->saldo)],
+                ['Jumlah setoran', $nasabah->setoran()->count()],
+                ['Total sampah disetor', $this->kg($berat)],
+                ['Penarikan menunggu', $nasabah->penarikan()->where('status', 'menunggu')->count()],
+            ],
+
+            'terbaru' => $nasabah->setoran()
+                ->latest('tanggal')
+                ->latest('id')
+                ->limit(5)
+                ->get(),
+        ]);
+    }
+
+    private function rp($nilai): string
+    {
+        return 'Rp ' . number_format($nilai, 0, ',', '.');
+    }
+
+    private function kg($nilai): string
+    {
+        return number_format($nilai, 2, ',', '.') . ' kg';
+    }
+}
+
+=== C:\projek\bank-sampah\app\Http\Controllers\JenisSampahController.php
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\JenisSampah;
+use Illuminate\Http\Request;
+
+class JenisSampahController extends Controller
+{
+    public function index()
+    {
+        $jenisSampah = JenisSampah::latest()->paginate(10);
+
+        return view('admin.jenis-sampah.index', compact('jenisSampah'));
+    }
+
+    public function create()
+    {
+        return view('admin.jenis-sampah.create');
+    }
+
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'nama' => 'required|string|max:100|unique:jenis_sampah,nama',
+            'harga_per_kg' => 'required|numeric|min:0',
+        ]);
+
+        JenisSampah::create($validated);
+
+        return redirect()->route('admin.jenis-sampah.index')
+            ->with('success', 'Jenis sampah berhasil ditambahkan.');
+    }
+
+    public function edit(JenisSampah $jenisSampah)
+    {
+        return view('admin.jenis-sampah.edit', compact('jenisSampah'));
+    }
+
+    public function update(Request $request, JenisSampah $jenisSampah)
+    {
+        $validated = $request->validate([
+            'nama' => 'required|string|max:100|unique:jenis_sampah,nama,' . $jenisSampah->id,
+            'harga_per_kg' => 'required|numeric|min:0',
+        ]);
+
+        $jenisSampah->update($validated);
+
+        return redirect()->route('admin.jenis-sampah.index')
+            ->with('success', 'Jenis sampah berhasil diperbarui.');
+    }
+
+    public function destroy(JenisSampah $jenisSampah)
+    {
+        try {
+            $jenisSampah->delete();
+
+            return redirect()->route('admin.jenis-sampah.index')
+                ->with('success', 'Jenis sampah berhasil dihapus.');
+        } catch (\Illuminate\Database\QueryException $e) {
+            return redirect()->route('admin.jenis-sampah.index')
+                ->with('error', 'Jenis sampah tidak bisa dihapus karena sudah digunakan dalam transaksi setoran.');
+        }
+    }
+}
+
+=== C:\projek\bank-sampah\app\Http\Controllers\LaporanController.php
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\DetailSetoran;
+use App\Models\Penarikan;
+use App\Models\Setoran;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\Request;
+
+class LaporanController extends Controller
+{
+    public function setoran(Request $request)
+    {
+        [$dari, $sampai] = $this->periode($request);
+
+        $setoran = Setoran::with(['nasabah.user', 'petugas'])
+            ->whereBetween('tanggal', [$dari, $sampai])
+            ->orderBy('tanggal')->orderBy('id')
+            ->get();
+
+        $rekap = DetailSetoran::query()
+            ->join('setoran', 'setoran.id', '=', 'detail_setoran.setoran_id')
+            ->join('jenis_sampah', 'jenis_sampah.id', '=', 'detail_setoran.jenis_sampah_id')
+            ->whereBetween('setoran.tanggal', [$dari, $sampai])
+            ->groupBy('jenis_sampah.id', 'jenis_sampah.nama')
+            ->selectRaw('jenis_sampah.nama, SUM(detail_setoran.berat_kg) as total_berat, SUM(detail_setoran.subtotal) as total_nilai')
+            ->orderBy('jenis_sampah.nama')
+            ->get();
+
+        return $this->keluaran($request, 'laporan.setoran', 'Laporan Setoran Sampah', 'laporan._setoran', [
+            'dari' => $dari,
+            'sampai' => $sampai,
+            'setoran' => $setoran,
+            'rekap' => $rekap,
+        ]);
+    }
+
+    public function penarikan(Request $request)
+    {
+        [$dari, $sampai] = $this->periode($request);
+
+        $penarikan = Penarikan::with(['nasabah.user', 'pemroses'])
+            ->where('status', 'disetujui')
+            ->whereBetween('tanggal', [$dari, $sampai])
+            ->orderBy('tanggal')->orderBy('id')
+            ->get();
+
+        return $this->keluaran($request, 'laporan.penarikan', 'Laporan Penarikan Saldo', 'laporan._penarikan', [
+            'dari' => $dari,
+            'sampai' => $sampai,
+            'penarikan' => $penarikan,
+        ]);
+    }
+
+    private function keluaran(Request $request, string $rute, string $judul, string $isi, array $data)
+    {
+        $data += ['rute' => $rute, 'judul' => $judul, 'isi' => $isi];
+
+        if ($request->boolean('pdf')) {
+            return Pdf::loadView('laporan.pdf', $data)
+                ->setPaper('a4', 'portrait')
+                ->download(str_replace('.', '-', $rute) . "_{$data['dari']}_{$data['sampai']}.pdf");
+        }
+
+        return view('laporan.tampil', $data);
+    }
+
+    private function periode(Request $request): array
+    {
+        $request->merge([
+            'dari' => $request->input('dari', now()->startOfMonth()->toDateString()),
+            'sampai' => $request->input('sampai', now()->toDateString()),
+        ]);
+
+        $valid = $request->validate([
+            'dari' => ['required', 'date'],
+            'sampai' => ['required', 'date', 'after_or_equal:dari'],
+        ]);
+
+        return [$valid['dari'], $valid['sampai']];
+    }
+}
+
+=== C:\projek\bank-sampah\app\Http\Controllers\NasabahController.php
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\Request;
+
+class NasabahController extends Controller
+{
+    /**
+     * Display a listing of the resource.
+     */
+    public function index()
+    {
+        //
+    }
+
+    /**
+     * Show the form for creating a new resource.
+     */
+    public function create()
+    {
+        //
+    }
+
+    /**
+     * Store a newly created resource in storage.
+     */
+    public function store(Request $request)
+    {
+        //
+    }
+
+    /**
+     * Display the specified resource.
+     */
+    public function show(string $id)
+    {
+        //
+    }
+
+    /**
+     * Show the form for editing the specified resource.
+     */
+    public function edit(string $id)
+    {
+        //
+    }
+
+    /**
+     * Update the specified resource in storage.
+     */
+    public function update(Request $request, string $id)
+    {
+        //
+    }
+
+    /**
+     * Remove the specified resource from storage.
+     */
+    public function destroy(string $id)
+    {
+        //
+    }
+}
+
+=== C:\projek\bank-sampah\app\Http\Controllers\PenarikanController.php
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\Request;
+
+class PenarikanController extends Controller
+{
+    /**
+     * Display a listing of the resource.
+     */
+    public function index()
+    {
+        //
+    }
+
+    /**
+     * Show the form for creating a new resource.
+     */
+    public function create()
+    {
+        //
+    }
+
+    /**
+     * Store a newly created resource in storage.
+     */
+    public function store(Request $request)
+    {
+        //
+    }
+
+    /**
+     * Display the specified resource.
+     */
+    public function show(string $id)
+    {
+        //
+    }
+
+    /**
+     * Show the form for editing the specified resource.
+     */
+    public function edit(string $id)
+    {
+        //
+    }
+
+    /**
+     * Update the specified resource in storage.
+     */
+    public function update(Request $request, string $id)
+    {
+        //
+    }
+
+    /**
+     * Remove the specified resource from storage.
+     */
+    public function destroy(string $id)
+    {
+        //
+    }
+}
+
+=== C:\projek\bank-sampah\app\Http\Controllers\ProfileController.php
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\ProfileUpdateRequest;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Redirect;
+use Illuminate\View\View;
+
+class ProfileController extends Controller
+{
+    /**
+     * Display the user's profile form.
+     */
+    public function edit(Request $request): View
+    {
+        return view('profile.edit', [
+            'user' => $request->user(),
+        ]);
+    }
+
+    /**
+     * Update the user's profile information.
+     */
+    public function update(ProfileUpdateRequest $request): RedirectResponse
+    {
+        $request->user()->fill($request->validated());
+
+        if ($request->user()->isDirty('email')) {
+            $request->user()->email_verified_at = null;
+        }
+
+        $request->user()->save();
+
+        return Redirect::route('profile.edit')->with('status', 'profile-updated');
+    }
+
+    /**
+     * Delete the user's account.
+     */
+    public function destroy(Request $request): RedirectResponse
+    {
+        $request->validateWithBag('userDeletion', [
+            'password' => ['required', 'current_password'],
+        ]);
+
+        $user = $request->user();
+
+        Auth::logout();
+
+        $user->delete();
+
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return Redirect::to('/');
+    }
+}
+
+=== C:\projek\bank-sampah\app\Http\Controllers\RiwayatSetoranController.php
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\Request;
+
+class RiwayatSetoranController extends Controller
+{
+    public function index(Request $request)
+    {
+        $nasabah = $request->user()->nasabah;
+        abort_if(! $nasabah, 403, 'Data nasabah tidak ditemukan.');
+
+        $data = $nasabah->setoran()
+            ->with('details.jenisSampah')
+            ->latest('tanggal')->latest('id')
+            ->paginate(10);
+
+        return view('nasabah.setoran.index', compact('nasabah', 'data'));
+    }
+}
+
+=== C:\projek\bank-sampah\app\Http\Controllers\SetoranController.php
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\Request;
+
+class SetoranController extends Controller
+{
+    //
+}
